@@ -70,22 +70,44 @@ export function ready (doc = document) {
 	});
 }
 
-export function output (obj) {
+/**
+ * Serialize a value for display in a table cell.
+ * @param {*} obj
+ * @param {object[]} [ancestors] Objects currently being serialized, used to detect circular references.
+ * @returns {string}
+ */
+export function output (obj, ancestors = []) {
 	return stringify(obj, {
 		custom: obj => {
-			if (Array.isArray(obj)) {
-				return obj.map(output).join(", ");
-			}
-
 			if (typeof obj === "string") {
 				return obj;
 			}
 
-			// Handle nested objects
-			if (obj && typeof obj === "object") {
-				let entries = Object.entries(obj).map(([key, value]) => `${key}: ${output(value)}`);
-				return "{ " + entries.join(", ") + " }";
+			if (!obj || typeof obj !== "object") {
+				return;
 			}
+
+			// Nested values get their own `stringify()` call, so its cycle detection does not cover them
+			if (ancestors.includes(obj)) {
+				return "[Circular]";
+			}
+
+			let path = [...ancestors, obj];
+
+			if (Array.isArray(obj)) {
+				return obj.map(value => output(value, path)).join(", ");
+			}
+
+			if (typeof obj.toString === "function" && obj.toString !== Object.prototype.toString) {
+				// Has its own string representation, let `stringify()` use that
+				return;
+			}
+
+			// Handle nested objects
+			let entries = Object.entries(obj).map(
+				([key, value]) => `${key}: ${output(value, path)}`,
+			);
+			return "{ " + entries.join(", ") + " }";
 		},
 	});
 }
